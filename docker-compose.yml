@@ -1,0 +1,14 @@
+version: '3.8'
+
+services:
+  server:
+    container_name: solid-server
+    image: communitysolidserver/community-server:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/data
+    command: -c @css:config/file.json -f /data --port 3000
+    restart: unless-stopped
+    environment:
+      - CSS_BASE_URL=http://localhost:3000/
