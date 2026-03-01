@@ -40,3 +40,7 @@ A decentralized data platform built on the [Solid](https://solidproject.org/) pr
 ## Development
 
 The frontend dashboard is built with React, Vite, and Tailwind CSS. See the `dashboard/` directory for more details.
+
+## License
+
+This project is open-source and available under the [MIT License](LICENSE.md).
