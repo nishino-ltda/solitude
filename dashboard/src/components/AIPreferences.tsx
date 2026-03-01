@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useSolid } from '../SolidContext';
+import { readAIConsent, writeAIConsent, AIConsent } from '../utils/ai';
 import {
     ShieldAlert,
     BrainCircuit,
@@ -8,16 +10,54 @@ import {
     Save,
     Fingerprint,
     ExternalLink,
-    Zap
+    Zap,
+    Loader2
 } from 'lucide-react';
 
 const AIPreferences: React.FC = () => {
-    const [preferences, setPreferences] = useState({
-        training: true,
+    const { session } = useSolid();
+    const [preferences, setPreferences] = useState<AIConsent>({
+        training: false,
         generation: false,
         commercial: false,
         attribution: true,
     });
+    const [loading, setLoading] = useState(true);
+    const [saving, setSaving] = useState(false);
+
+    const settingsUrl = session.info.webId?.replace('profile/card#me', 'settings/ai-consent.ttl');
+
+    useEffect(() => {
+        if (settingsUrl) {
+            loadPreferences();
+        }
+    }, [settingsUrl]);
+
+    const loadPreferences = async () => {
+        setLoading(true);
+        const data = await readAIConsent(settingsUrl!, session.fetch);
+        setPreferences(data);
+        setLoading(false);
+    };
+
+    const handleSave = async () => {
+        if (!settingsUrl) return;
+        setSaving(true);
+        const success = await writeAIConsent(settingsUrl, preferences, session.fetch);
+        if (success) {
+            alert("Preferences saved to your Pod!");
+        }
+        setSaving(false);
+    };
+
+    if (loading) {
+        return (
+            <div className="flex flex-col items-center justify-center py-20 gap-4 text-gray-500">
+                <Loader2 className="w-8 h-8 animate-spin" />
+                <p className="text-sm font-medium">Reading CC:Signals from Pod...</p>
+            </div>
+        );
+    }
 
     return (
         <div className="max-w-4xl mx-auto space-y-10 pb-20">
@@ -110,8 +150,12 @@ const AIPreferences: React.FC = () => {
                         </div>
 
                         <div className="flex items-end justify-end">
-                            <button className="flex items-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-white px-8 py-4 rounded-2xl font-bold transition-all transform active:scale-95 shadow-xl shadow-indigo-500/20">
-                                <Save className="w-5 h-5" />
+                            <button
+                                onClick={handleSave}
+                                disabled={saving}
+                                className="flex items-center gap-2 bg-indigo-500 hover:bg-indigo-400 text-white px-8 py-4 rounded-2xl font-bold transition-all transform active:scale-95 shadow-xl shadow-indigo-500/20 disabled:opacity-50"
+                            >
+                                {saving ? <Loader2 className="w-5 h-5 animate-spin" /> : <Save className="w-5 h-5" />}
                                 Sign & Commit to Pod
                             </button>
                         </div>
