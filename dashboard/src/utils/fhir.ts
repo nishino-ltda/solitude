@@ -27,14 +27,26 @@ export async function fetchFHIRResources(
         const dataset = await getSolidDataset(containerUrl, { fetch });
         const memberUrls = getContainedResourceUrlAll(dataset);
 
-        return memberUrls.map(url => ({
-            id: url.split('/').pop() || '',
-            type: 'Resource',
-            name: url.split('/').pop() || '',
-            date: new Date().toISOString().split('T')[0],
-            status: 'Stored',
-            url
-        }));
+        const resources: FHIRResource[] = [];
+        for (const url of memberUrls) {
+            const fileName = url.split('/').pop() || '';
+            // Basic type detection from filename or default to 'Resource'
+            let type = 'Resource';
+            if (fileName.toLowerCase().includes('patient')) type = 'Patient';
+            else if (fileName.toLowerCase().includes('observation')) type = 'Observation';
+            else if (fileName.toLowerCase().includes('report')) type = 'DiagnosticReport';
+            else if (fileName.toLowerCase().includes('condition')) type = 'Condition';
+
+            resources.push({
+                id: fileName,
+                type,
+                name: fileName.replace('.json', '').replace(/-/g, ' '),
+                date: new Date().toISOString().split('T')[0],
+                status: containerUrl.includes('inbox') ? 'Pending Approval' : 'Stored',
+                url
+            });
+        }
+        return resources;
     } catch (error) {
         console.error("Error fetching FHIR resources:", error);
         return [];

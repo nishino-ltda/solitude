@@ -14,6 +14,7 @@ import Explorer from './Explorer';
 import FHIRGallery from './FHIRGallery';
 import AIPreferences from './AIPreferences';
 import Landing from './Landing';
+import SocialFeed from './SocialFeed';
 
 const MainLayout: React.FC = () => {
     const { session, loading, logout } = useSolid();
@@ -47,8 +48,8 @@ const MainLayout: React.FC = () => {
                             key={item.id}
                             onClick={() => setActiveTab(item.id as any)}
                             className={`w-full flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${activeTab === item.id
-                                    ? 'bg-indigo-50 text-indigo-700'
-                                    : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                                ? 'bg-indigo-50 text-indigo-700'
+                                : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
                                 }`}
                         >
                             <item.icon className="w-5 h-5" />
@@ -89,7 +90,7 @@ const MainLayout: React.FC = () => {
                     {activeTab === 'explorer' && <Explorer />}
                     {activeTab === 'fhir' && <FHIRGallery />}
                     {activeTab === 'ethics' && <AIPreferences />}
-                    {activeTab === 'social' && <div className="text-center py-20 text-gray-500">Social feature coming soon...</div>}
+                    {activeTab === 'social' && <SocialFeed />}
                 </main>
             </div>
         </div>
