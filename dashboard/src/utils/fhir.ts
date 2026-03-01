@@ -1,9 +1,20 @@
 import {
-    getSolidDataset,
+    getSolidDatasetWithAcl,
     getContainedResourceUrlAll,
     getFile,
     saveFileInContainer,
-    deleteFile
+    deleteFile,
+    getResourceAcl,
+    getFallbackAcl,
+    hasResourceAcl,
+    hasFallbackAcl,
+    createAcl,
+    createAclFromFallbackAcl,
+    setAgentResourceAccess,
+    saveAclFor,
+    getThing,
+    getUrl,
+    getSolidDataset
 } from "@inrupt/solid-client";
 
 export interface FHIRResource {
@@ -85,6 +96,92 @@ export async function approveFHIRResource(
         return true;
     } catch (error) {
         console.error("Failed to approve FHIR resource:", error);
+        return false;
+    }
+}
+
+/**
+ * Grants access to a specific agent (WebID) for a container or resource.
+ * UC3.5: Concessão e Revogação
+ */
+export async function grantAccess(
+    resourceUrl: string,
+    agentWebId: string,
+    access: { read: boolean; append: boolean; write: boolean; control: boolean },
+    fetch: typeof global.fetch
+): Promise<boolean> {
+    try {
+        const dataset = await getSolidDatasetWithAcl(resourceUrl, { fetch });
+        let acl;
+        if (hasResourceAcl(dataset)) {
+            acl = getResourceAcl(dataset);
+        } else if (hasFallbackAcl(dataset)) {
+            acl = createAclFromFallbackAcl(dataset);
+        } else {
+            acl = createAcl(dataset);
+        }
+
+        const updatedAcl = setAgentResourceAccess(acl, agentWebId, access);
+        await saveAclFor(dataset, updatedAcl, { fetch });
+        return true;
+    } catch (error) {
+        console.error(`Error granting access to ${agentWebId} for ${resourceUrl}:`, error);
+        return false;
+    }
+}
+
+/**
+ * Revokes all access for a specific agent (WebID).
+ * UC3.5: Concessão e Revogação
+ */
+export async function revokeAccess(
+    resourceUrl: string,
+    agentWebId: string,
+    fetch: typeof global.fetch
+): Promise<boolean> {
+    // Granting empty access effectively revokes it in most cases
+    return grantAccess(resourceUrl, agentWebId, { read: false, append: false, write: false, control: false }, fetch);
+}
+
+/**
+ * Sends an LDN request for medical access to another user's inbox.
+ * UC3.4: Solicitação de Acesso Médico
+ */
+export async function requestMedicalAccess(
+    myWebId: string,
+    targetWebId: string,
+    fetch: typeof global.fetch
+): Promise<boolean> {
+    try {
+        const targetProfileDataset = await getSolidDataset(targetWebId, { fetch });
+        const targetProfile = getThing(targetProfileDataset, targetWebId);
+        if (!targetProfile) return false;
+
+        const inboxUrl = getUrl(targetProfile, "http://www.w3.org/ns/ldp#inbox");
+        if (!inboxUrl) return false;
+
+        const notification = {
+            "@context": "https://www.w3.org/ns/activitystreams",
+            "id": `urn:uuid:${crypto.randomUUID()}`,
+            "type": "Offer",
+            "actor": myWebId,
+            "object": {
+                "type": "Note",
+                "content": "Medical Access Request for FHIR Records"
+            },
+            "target": targetWebId,
+            "published": new Date().toISOString()
+        };
+
+        const response = await fetch(inboxUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/ld+json' },
+            body: JSON.stringify(notification)
+        });
+
+        return response.ok;
+    } catch (error) {
+        console.error("Error requesting medical access:", error);
         return false;
     }
 }

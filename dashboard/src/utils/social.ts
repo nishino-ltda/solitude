@@ -15,7 +15,8 @@ import {
     setUrl,
     addStringNoLocale,
     createSolidDataset,
-    deleteFile
+    deleteFile,
+    getUrl
 } from "@inrupt/solid-client";
 import { FOAF, SCHEMA_INRUPT, DCTERMS, VCARD } from "@inrupt/vocab-common-rdf";
 
@@ -156,9 +157,54 @@ export async function followWebID(
         profileDataset = setThing(profileDataset, profile);
 
         await saveSolidDatasetAt(myWebId, profileDataset, { fetch });
+
+        // Proactive LDN Notification
+        await notifyFollow(myWebId, targetWebId, fetch);
+
         return true;
     } catch (error) {
         console.error("Error following WebID:", error);
+        return false;
+    }
+}
+
+/**
+ * Sends an LDN notification to the target WebID's inbox.
+ */
+export async function notifyFollow(
+    myWebId: string,
+    targetWebId: string,
+    fetch: typeof global.fetch
+): Promise<boolean> {
+    try {
+        const targetProfileDataset = await getSolidDataset(targetWebId, { fetch });
+        const targetProfile = getThing(targetProfileDataset, targetWebId);
+        if (!targetProfile) return false;
+
+        const inboxUrl = getUrl(targetProfile, "http://www.w3.org/ns/ldp#inbox");
+        if (!inboxUrl) {
+            console.warn(`No inbox found for ${targetWebId}`);
+            return false;
+        }
+
+        const notification = {
+            "@context": "https://www.w3.org/ns/activitystreams",
+            "id": `urn:uuid:${crypto.randomUUID()}`,
+            "type": "Follow",
+            "actor": myWebId,
+            "object": targetWebId,
+            "published": new Date().toISOString()
+        };
+
+        const response = await fetch(inboxUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/ld+json' },
+            body: JSON.stringify(notification)
+        });
+
+        return response.ok;
+    } catch (error) {
+        console.error("Error sending follow notification:", error);
         return false;
     }
 }

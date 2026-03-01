@@ -8,17 +8,19 @@ import {
     LogOut,
     Menu,
     Settings,
-    Home
+    Home,
+    Bell
 } from 'lucide-react';
 import Explorer from './Explorer';
 import FHIRGallery from './FHIRGallery';
 import AIPreferences from './AIPreferences';
 import Landing from './Landing';
 import SocialFeed from './SocialFeed';
+import Notifications from './Notifications';
 
 const MainLayout: React.FC = () => {
     const { session, loading, logout } = useSolid();
-    const [activeTab, setActiveTab] = useState<'home' | 'explorer' | 'fhir' | 'ethics' | 'social'>('home');
+    const [activeTab, setActiveTab] = useState<'home' | 'explorer' | 'fhir' | 'ethics' | 'social' | 'notifications'>('home');
 
     if (loading) return <div className="flex items-center justify-center h-screen">Loading...</div>;
     if (!session.info.isLoggedIn) return <Landing />;
@@ -29,6 +31,7 @@ const MainLayout: React.FC = () => {
         { id: 'fhir', label: 'Health Data (FHIR)', icon: HeartPulse },
         { id: 'ethics', label: 'AI Licensing', icon: ShieldCheck },
         { id: 'social', label: 'Social', icon: Users },
+        { id: 'notifications', label: 'Notifications', icon: Bell },
     ];
 
     return (
@@ -91,6 +94,7 @@ const MainLayout: React.FC = () => {
                     {activeTab === 'fhir' && <FHIRGallery />}
                     {activeTab === 'ethics' && <AIPreferences />}
                     {activeTab === 'social' && <SocialFeed />}
+                    {activeTab === 'notifications' && <Notifications />}
                 </main>
             </div>
         </div>

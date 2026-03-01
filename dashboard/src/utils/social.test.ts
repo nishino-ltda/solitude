@@ -101,17 +101,23 @@ describe('Social Utils', () => {
         expect(solidClient.saveSolidDatasetAt).toHaveBeenCalled();
     });
 
-    it('follows a WebID correctly', async () => {
+    it('follows a WebID and sends notification', async () => {
         (solidClient.getSolidDataset as any).mockResolvedValue({});
         (solidClient.getThing as any).mockReturnValue({});
         (solidClient.addUrl as any).mockReturnValue({});
         (solidClient.setThing as any).mockReturnValue({});
         (solidClient.saveSolidDatasetAt as any).mockResolvedValue({});
+        (solidClient.getUrl as any).mockReturnValue('https://other.pod/inbox/');
+        mockFetch.mockResolvedValue({ ok: true });
 
         const success = await followWebID('https://my.pod/profile/card#me', 'https://other.pod/profile/card#me', mockFetch);
 
         expect(success).toBe(true);
         expect(solidClient.saveSolidDatasetAt).toHaveBeenCalled();
+        expect(mockFetch).toHaveBeenCalledWith('https://other.pod/inbox/', expect.objectContaining({
+            method: 'POST',
+            body: expect.stringContaining('"type":"Follow"')
+        }));
     });
 
     it('updates profile correctly', async () => {

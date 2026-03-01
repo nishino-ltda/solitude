@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useSolid } from '../SolidContext';
-import { fetchFHIRResources, FHIRResource, approveFHIRResource } from '../utils/fhir';
+import { fetchFHIRResources, FHIRResource, approveFHIRResource, grantAccess, requestMedicalAccess } from '../utils/fhir';
 import {
     Activity,
     FileText,
@@ -23,8 +23,10 @@ const FHIRGallery: React.FC = () => {
     const [records, setRecords] = useState<FHIRResource[]>([]);
     const [loading, setLoading] = useState(true);
     const [selectedType, setSelectedType] = useState<string>('all');
-    const [view, setView] = useState<'official' | 'inbox'>('official');
+    const [view, setView] = useState<'official' | 'inbox' | 'permissions'>('official');
     const [processing, setProcessing] = useState<string | null>(null);
+    const [newPermissionWebId, setNewPermissionWebId] = useState('');
+    const [requestWebId, setRequestWebId] = useState('');
 
     useEffect(() => {
         const loadRecords = async () => {
@@ -44,6 +46,45 @@ const FHIRGallery: React.FC = () => {
 
         loadRecords();
     }, [session, view]);
+
+    const handleGrantAccess = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!session.info.webId || !newPermissionWebId.trim()) return;
+        setProcessing('grant');
+        try {
+            const podUrl = new URL(session.info.webId).origin;
+            const success = await grantAccess(
+                `${podUrl}/private/health/`,
+                newPermissionWebId,
+                { read: true, append: false, write: false, control: false },
+                session.fetch
+            );
+            if (success) {
+                alert(`Read access granted to ${newPermissionWebId}`);
+                setNewPermissionWebId('');
+            } else {
+                alert("Failed to grant access. Check if you have control permissions over the folder.");
+            }
+        } finally {
+            setProcessing(null);
+        }
+    };
+    const handleRequestAccess = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!session.info.webId || !requestWebId.trim()) return;
+        setProcessing('request');
+        try {
+            const success = await requestMedicalAccess(session.info.webId, requestWebId, session.fetch);
+            if (success) {
+                alert(`Access request sent to ${requestWebId}`);
+                setRequestWebId('');
+            } else {
+                alert("Failed to send request. The target WebID may not have an inbox.");
+            }
+        } finally {
+            setProcessing(null);
+        }
+    };
 
     const handleApprove = async (record: FHIRResource) => {
         if (!session.info.webId) return;
@@ -105,11 +146,15 @@ const FHIRGallery: React.FC = () => {
         <div className="space-y-8">
             <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
                 <div>
-                    <h1 className="text-2xl font-bold text-gray-900">{view === 'official' ? 'Health Ledger' : 'Incoming Records'}</h1>
+                    <h1 className="text-2xl font-bold text-gray-900">
+                        {view === 'official' ? 'Health Ledger' : view === 'inbox' ? 'Incoming Records' : 'Medical Access'}
+                    </h1>
                     <p className="text-gray-500 mt-1">
                         {view === 'official'
                             ? 'Interoperable FHIR resources stored securely in your pod.'
-                            : 'Pending records from external providers awaiting your approval.'}
+                            : view === 'inbox'
+                                ? 'Pending records from external providers awaiting your approval.'
+                                : 'Manage who can view your health data or request access to others.'}
                     </p>
                 </div>
 
@@ -118,34 +163,100 @@ const FHIRGallery: React.FC = () => {
                         <button
                             onClick={() => setView('official')}
                             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${view === 'official' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                            aria-current={view === 'official' ? 'page' : undefined}
                         >
-                            <HeartPulse className="w-4 h-4" />
+                            <HeartPulse className="w-4 h-4" aria-hidden="true" />
                             Vault
                         </button>
                         <button
                             onClick={() => setView('inbox')}
                             className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${view === 'inbox' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                            aria-current={view === 'inbox' ? 'page' : undefined}
                         >
-                            <Inbox className="w-4 h-4" />
+                            <Inbox className="w-4 h-4" aria-hidden="true" />
                             Inbox
                         </button>
+                        <button
+                            onClick={() => setView('permissions')}
+                            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all ${view === 'permissions' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                            aria-current={view === 'permissions' ? 'page' : undefined}
+                        >
+                            <ShieldAlert className="w-4 h-4" aria-hidden="true" />
+                            Access
+                        </button>
                     </div>
-                    <div className="bg-white p-1 rounded-xl shadow-sm border border-gray-100 flex items-center gap-1">
-                        {['all', 'Patient', 'Observation', 'Condition'].map(btn => (
-                            <button
-                                key={btn}
-                                onClick={() => setSelectedType(btn)}
-                                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${selectedType === btn ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-900'
-                                    }`}
-                            >
-                                {btn.charAt(0).toUpperCase() + btn.slice(1)}
-                            </button>
-                        ))}
-                    </div>
+                    {view !== 'permissions' && (
+                        <div className="bg-white p-1 rounded-xl shadow-sm border border-gray-100 flex items-center gap-1">
+                            {['all', 'Patient', 'Observation', 'Condition'].map(btn => (
+                                <button
+                                    key={btn}
+                                    onClick={() => setSelectedType(btn)}
+                                    className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${selectedType === btn ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-500 hover:text-gray-900'
+                                        }`}
+                                >
+                                    {btn.charAt(0).toUpperCase() + btn.slice(1)}
+                                </button>
+                            ))}
+                        </div>
+                    )}
                 </div>
             </div>
 
-            {records.length === 0 ? (
+            {view === 'permissions' ? (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    {/* Grant Section */}
+                    <div className="bg-white border border-gray-100 rounded-3xl p-8 shadow-sm">
+                        <div className="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mb-6">
+                            <Plus className="w-6 h-6" />
+                        </div>
+                        <h2 className="text-xl font-bold text-gray-900 mb-2">Grant Medical Access</h2>
+                        <p className="text-sm text-gray-500 mb-6">Allow a doctor or clinic to read your health records stored in /private/health/.</p>
+
+                        <form onSubmit={handleGrantAccess} className="space-y-4">
+                            <input
+                                type="text"
+                                value={newPermissionWebId}
+                                onChange={(e) => setNewPermissionWebId(e.target.value)}
+                                placeholder="Doctor's WebID (https://...)"
+                                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 outline-none text-sm transition-all"
+                            />
+                            <button
+                                type="submit"
+                                disabled={processing === 'grant'}
+                                className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 transition-all disabled:opacity-50"
+                            >
+                                {processing === 'grant' ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Grant Read Access'}
+                            </button>
+                        </form>
+                    </div>
+
+                    {/* Request Section */}
+                    <div className="bg-white border border-gray-100 rounded-3xl p-8 shadow-sm">
+                        <div className="w-12 h-12 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mb-6">
+                            <FileText className="w-6 h-6" />
+                        </div>
+                        <h2 className="text-xl font-bold text-gray-900 mb-2">Request Access</h2>
+                        <p className="text-sm text-gray-500 mb-6">Send an LDN request to another user to view their health records.</p>
+
+                        <form onSubmit={handleRequestAccess} className="space-y-4">
+                            <input
+                                type="text"
+                                value={requestWebId}
+                                onChange={(e) => setRequestWebId(e.target.value)}
+                                placeholder="Patient's WebID (https://...)"
+                                className="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-rose-500 outline-none text-sm transition-all"
+                            />
+                            <button
+                                type="submit"
+                                disabled={processing === 'request'}
+                                className="w-full py-3 bg-rose-600 text-white font-bold rounded-xl hover:bg-rose-700 transition-all disabled:opacity-50"
+                            >
+                                {processing === 'request' ? <Loader2 className="w-5 h-5 animate-spin mx-auto" /> : 'Send Request'}
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            ) : records.length === 0 ? (
                 <div className="text-center py-20 bg-gray-50 rounded-3xl border-2 border-dashed border-gray-200">
                     <ShieldAlert className="w-12 h-12 mx-auto mb-4 text-gray-300" />
                     <p className="text-gray-500 font-medium">No health records found in your pod.</p>
@@ -157,8 +268,8 @@ const FHIRGallery: React.FC = () => {
                         const Icon = getIcon(record.type);
                         const { color, bg } = getColorClasses(record.type);
                         return (
-                            <div key={record.id} className="group bg-white rounded-3xl border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-6 flex flex-col">
-                                <div className={`w-14 h-14 ${bg} ${color} rounded-2xl flex items-center justify-center mb-6 shadow-sm group-hover:scale-110 transition-transform duration-300`}>
+                            <div key={record.id} className="group bg-white rounded-3xl border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 p-6 flex flex-col" role="region" aria-label={`${record.type}: ${record.name}`}>
+                                <div className={`w-14 h-14 ${bg} ${color} rounded-2xl flex items-center justify-center mb-6 shadow-sm group-hover:scale-110 transition-transform duration-300`} aria-hidden="true">
                                     <Icon className="w-8 h-8" />
                                 </div>
 
@@ -180,8 +291,9 @@ const FHIRGallery: React.FC = () => {
                                     <button
                                         onClick={() => window.open(record.url, '_blank')}
                                         className="flex-1 flex items-center justify-center gap-2 py-3 bg-gray-50 text-indigo-600 font-bold text-xs rounded-xl hover:bg-gray-100 transition-all shadow-sm"
+                                        aria-label={`View raw data for ${record.name}`}
                                     >
-                                        <Eye className="w-4 h-4" />
+                                        <Eye className="w-4 h-4" aria-hidden="true" />
                                         Source
                                     </button>
                                     {view === 'inbox' && (

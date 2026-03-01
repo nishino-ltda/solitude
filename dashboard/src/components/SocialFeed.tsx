@@ -109,44 +109,47 @@ const SocialFeed: React.FC = () => {
             <div className="max-w-2xl mx-auto space-y-6">
                 {/* Profile Controls */}
                 <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-                    <form onSubmit={handleFollow} className="flex gap-2">
+                    <form onSubmit={handleFollow} className="flex gap-2" aria-label="Follow a new WebID">
                         <div className="relative flex-1">
-                            <UserPlus className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                            <UserPlus className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" aria-hidden="true" />
                             <input
                                 type="text"
                                 value={newFollowWebId}
                                 onChange={(e) => setNewFollowWebId(e.target.value)}
                                 placeholder="Follow WebID (https://...)"
                                 className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none text-sm transition-all"
+                                aria-label="WebID to follow"
                             />
                         </div>
                         <button
                             type="submit"
                             disabled={submitting}
-                            className="px-4 py-2 bg-indigo-600 text-white rounded-xl font-medium text-sm hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                            className="px-4 py-2 bg-indigo-600 text-white rounded-xl font-medium text-xs sm:text-sm hover:bg-indigo-700 disabled:opacity-50 transition-colors whitespace-nowrap"
                         >
-                            Follow
+                            {submitting ? 'Following...' : 'Follow'}
                         </button>
                     </form>
                 </div>
 
                 {/* Create Post */}
                 <div className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm">
-                    <form onSubmit={handleCreatePost} className="space-y-4">
+                    <form onSubmit={handleCreatePost} className="space-y-4" aria-label="Create a new post">
                         <textarea
                             value={newPostContent}
                             onChange={(e) => setNewPostContent(e.target.value)}
                             placeholder="What's on your mind? (Publishing to your Pod)"
                             className="w-full p-4 bg-gray-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none text-sm transition-all resize-none h-24"
+                            aria-label="Post content"
                         />
                         <div className="flex justify-end">
                             <button
                                 type="submit"
                                 disabled={submitting || !newPostContent.trim()}
                                 className="flex items-center gap-2 px-6 py-2 bg-indigo-600 text-white rounded-xl font-medium text-sm hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                                aria-label="Publish post to your pod"
                             >
-                                <Send className="w-4 h-4" />
-                                Post
+                                <Send className="w-4 h-4" aria-hidden="true" />
+                                {submitting ? 'Posting...' : 'Post'}
                             </button>
                         </div>
                     </form>
@@ -179,7 +182,7 @@ const SocialFeed: React.FC = () => {
                     <button
                         type="submit"
                         disabled={submitting}
-                        className="px-4 py-2 bg-indigo-600 text-white rounded-xl font-medium text-sm hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                        className="px-4 py-2 bg-indigo-600 text-white rounded-xl font-medium text-xs sm:text-sm hover:bg-indigo-700 disabled:opacity-50 transition-colors whitespace-nowrap"
                     >
                         Follow
                     </button>
@@ -209,17 +212,17 @@ const SocialFeed: React.FC = () => {
             </div>
 
             {feed.map((post) => (
-                <div key={post.id} className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow">
+                <div key={post.id} className="bg-white border border-gray-200 rounded-2xl p-6 shadow-sm hover:shadow-md transition-shadow" role="article">
                     <div className="flex items-start gap-4">
-                        <div className="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center text-indigo-600">
+                        <div className="w-10 h-10 bg-indigo-100 rounded-full flex-shrink-0 flex items-center justify-center text-indigo-600" aria-hidden="true">
                             <User className="w-6 h-6" />
                         </div>
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between mb-1">
-                                <h3 className="font-semibold text-gray-900 truncate">
+                                <h3 className="font-semibold text-gray-900 truncate" aria-label={`Author: ${post.author}`}>
                                     {post.author.split('/')[2]}
                                 </h3>
-                                <span className="text-xs text-gray-400">
+                                <span className="text-xs text-gray-400" aria-label={`Posted on ${new Date(post.date).toLocaleDateString()}`}>
                                     {new Date(post.date).toLocaleDateString()}
                                 </span>
                             </div>
@@ -227,15 +230,16 @@ const SocialFeed: React.FC = () => {
                                 {post.content}
                             </p>
                             <div className="flex items-center gap-6 text-gray-500">
-                                <button className="flex items-center gap-2 hover:text-indigo-600 transition-colors text-sm">
-                                    <MessageSquare className="w-4 h-4" />
+                                <button className="flex items-center gap-2 hover:text-indigo-600 transition-colors text-sm" aria-label="Reply to this post">
+                                    <MessageSquare className="w-4 h-4" aria-hidden="true" />
                                     Reply
                                 </button>
                                 <button
                                     onClick={() => handleRepost(post)}
                                     className="flex items-center gap-2 hover:text-green-600 transition-colors text-sm"
+                                    aria-label="Repost this to your pod"
                                 >
-                                    <Repeat2 className="w-4 h-4" />
+                                    <Repeat2 className="w-4 h-4" aria-hidden="true" />
                                     Repost
                                 </button>
                             </div>
